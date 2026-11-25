@@ -99,6 +99,11 @@ export const FIRST_ANTIGRAVITY_HISTORY_COMPUTER_VERSION = "0.67.0";
 // The first release that decodes Antigravity as a `model_invoke` Runtime.
 export const FIRST_ANTIGRAVITY_MODEL_INVOKE_COMPUTER_VERSION = "0.67.0";
 
+// The first release that decodes `wake_local_model` on `execute`
+// `model_invoke`. An older Computer rejects the unknown field and closes the
+// connection, so the field is omitted for it.
+export const FIRST_MODEL_INVOKE_WAKE_LOCAL_MODEL_COMPUTER_VERSION = "0.68.0";
+
 const COMPUTER_RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /** Source builds report `dev` and follow the current wire contract. */
