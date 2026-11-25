@@ -937,10 +937,12 @@ export function postureSummary(
   posture: NonNullable<LocalModel["effective_posture"]>,
   t: Translate,
 ) {
+  const context =
+    posture.context_tokens >= 1024
+      ? `${Math.round(posture.context_tokens / 1024)}K`
+      : String(posture.context_tokens);
   return t(m.postureSummary, {
-    context:
-      compactContextLabel(posture.context_tokens, t) ??
-      String(posture.context_tokens),
+    context,
     slots: t(m.postureSlotCount, { count: posture.slots }),
   });
 }
