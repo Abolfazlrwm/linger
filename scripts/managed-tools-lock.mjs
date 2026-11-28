@@ -5,6 +5,7 @@ import {
   readdir,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -62,9 +63,27 @@ async function readClaims(directory, identity) {
     try {
       process.kill(Number(match[1]), 0);
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
-      await rm(claim, { recursive: true, force: true });
-      continue;
+      if (error.code === "ESRCH") {
+        await rm(claim, { recursive: true, force: true });
+        continue;
+      }
+      if (error.code !== "EPERM") throw error;
+      // EPERM means the PID exists but belongs to another user. The lock
+      // directory and every claim in it are this user's (0o700), so a
+      // foreign-UID PID can only be one of our own stale claims whose PID
+      // the kernel has since reused: reclaim it. Windows has no UID check
+      // (process.getuid does not exist there) and an unreachable claim
+      // wedges every operation, so reclaim there too. A foreign-owned claim
+      // directory, should one exist, is left in place and just keeps the
+      // lock contended.
+      const claimStat = await stat(claim).catch(() => undefined);
+      if (
+        claimStat !== undefined &&
+        (process.platform === "win32" || claimStat.uid === process.getuid())
+      ) {
+        await rm(claim, { recursive: true, force: true });
+        continue;
+      }
     }
     let ticket;
     try {
