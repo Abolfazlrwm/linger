@@ -251,14 +251,29 @@ type notionBlock struct {
 	Toggle      notionRichText  `json:"toggle"`
 	Quote       notionRichText  `json:"quote"`
 	Callout     notionRichText  `json:"callout"`
-	Code        notionRichText  `json:"code"`
+	Code        notionCode      `json:"code"`
 	Raw         json.RawMessage `json:"-"`
 }
 
+type notionTextRuns []struct {
+	PlainText string `json:"plain_text"`
+}
+
 type notionRichText struct {
-	RichText []struct {
-		PlainText string `json:"plain_text"`
-	} `json:"rich_text"`
+	RichText notionTextRuns `json:"rich_text"`
+}
+
+type notionCaption struct {
+	Caption notionTextRuns `json:"caption"`
+}
+
+func (c notionCaption) captionText() string {
+	return strings.TrimSpace(joinPlainText(c.Caption))
+}
+
+type notionCode struct {
+	notionRichText
+	notionCaption
 }
 
 type notionTodo struct {
@@ -291,7 +306,11 @@ func notionBlockLine(block notionBlock) string {
 	case "callout":
 		return notionRichPlain(block.Callout)
 	case "code":
-		return fencedMarkdownCode(notionRichPlain(block.Code))
+		code := fencedMarkdownCode(notionRichPlain(block.Code.notionRichText))
+		if caption := block.Code.captionText(); caption != "" {
+			return code + "\n" + caption
+		}
+		return code
 	case "divider":
 		return "---"
 	case "paragraph":
@@ -448,9 +467,7 @@ func notionPropertyPlain(raw json.RawMessage) string {
 	return ""
 }
 
-func joinPlainText(nodes []struct {
-	PlainText string `json:"plain_text"`
-}) string {
+func joinPlainText(nodes notionTextRuns) string {
 	var text strings.Builder
 	for _, node := range nodes {
 		text.WriteString(node.PlainText)

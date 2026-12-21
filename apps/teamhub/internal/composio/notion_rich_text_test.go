@@ -98,3 +98,18 @@ func TestNotionResourceAndPropertyPreserveRichTextRuns(t *testing.T) {
 		t.Errorf("row = %q, want one nonempty property with its original internal spacing", row)
 	}
 }
+
+func TestNotionCodeCaptionFollowsClosingFence(t *testing.T) {
+	page := importNotionPage(t, json.RawMessage(`{"results":[
+		{"type":"code","code":{
+			"rich_text":[{"plain_text":"\u0060\u0060\u0060go\nrun()\n\u0060\u0060\u0060"}],
+			"caption":[{"plain_text":"Run "},{"plain_text":"v1"},{"plain_text":".2"}]
+		}},
+		{"type":"code","code":{"rich_text":[{"plain_text":"run()\n"}],"caption":[{"plain_text":" \n "}]}},
+		{"type":"paragraph","paragraph":{"rich_text":[{"plain_text":"Next steps"}]}}
+	]}`))
+	want := "````\n```go\nrun()\n```\n````\nRun v1.2\n```\nrun()\n```\nNext steps\n"
+	if page.Markdown != want {
+		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
+	}
+}
