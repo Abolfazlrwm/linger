@@ -2,8 +2,10 @@ package composio
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -145,5 +147,22 @@ func TestNotionLinkCaptionsStayInPageOrder(t *testing.T) {
 	]}`))
 	if want := "Reading list\nExamples\nSample data\n"; page.Markdown != want {
 		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
+	}
+}
+
+func TestNotionCaptionCountsTowardDocumentLimit(t *testing.T) {
+	page := importNotionPage(t, json.RawMessage(`{"results":[
+		{"type":"image","image":{"caption":[{"plain_text":"Café sales"}]}}
+	]}`))
+	identity := NotionIdentity{BotID: "bot", WorkspaceName: "Lab"}
+	snapshots := []NotionSnapshot{page}
+	limits := DefaultAppImportLimits()
+	docs, err := RenderNotionDocumentsWithLimits(identity, snapshots, limits)
+	if err != nil || len(docs) != 1 || !strings.HasSuffix(string(docs[0].Markdown), "\n\nCafé sales\n") {
+		t.Fatalf("documents = %+v, err = %v", docs, err)
+	}
+	limits.MaxDocumentBytes = len(docs[0].Markdown) - 1
+	if _, err := RenderNotionDocumentsWithLimits(identity, snapshots, limits); !errors.Is(err, ErrAppImportTooLarge) {
+		t.Fatalf("render with one byte too little: got %v, want ErrAppImportTooLarge", err)
 	}
 }
