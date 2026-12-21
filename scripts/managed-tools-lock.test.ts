@@ -46,19 +46,45 @@ describe("acquireManagedToolsLock", () => {
     expect(await readdir(path.join(root, ".locks"))).toEqual([]);
   });
 
-  it("reclaims a claim whose PID another user's process has reused", async () => {
+  // Only POSIX can tell a reused PID from a live process by the claim's owner.
+  it.skipIf(typeof process.getuid !== "function")(
+    "reclaims a claim whose PID another user's process has reused",
+    async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), "managed-tools-lock-"));
+      roots.push(root);
+      await foreignClaim(root, 999999, 2);
+      mockKill("EPERM");
+      // Every claim in the 0o700 lock directory is ours, so a PID that now
+      // belongs to another user can only be a reused PID from a stale claim:
+      // reclaim it instead of wedging every operation behind it.
+      const unlock = await acquireManagedToolsLock(root, 30_000);
+      expect(typeof unlock).toBe("function");
+      await unlock();
+      // The stale claim was reclaimed and our own claim released.
+      expect(await readdir(path.join(root, ".locks"))).toEqual([]);
+    },
+  );
+
+  it("keeps a claim it may not signal where getuid is missing, as on Windows", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "managed-tools-lock-"));
     roots.push(root);
-    await foreignClaim(root, 999999, 2);
+    const claim = await foreignClaim(root, 999999, 2);
     mockKill("EPERM");
-    // Every claim in the 0o700 lock directory is ours, so a PID that now
-    // belongs to another user can only be a reused PID from a stale claim:
-    // reclaim it instead of wedging every operation behind it.
-    const unlock = await acquireManagedToolsLock(root, 30_000);
-    expect(typeof unlock).toBe("function");
-    await unlock();
-    // The stale claim was reclaimed and our own claim released.
-    expect(await readdir(path.join(root, ".locks"))).toEqual([]);
+    const realGetuid = process.getuid;
+    (process as { getuid?: typeof process.getuid }).getuid = undefined;
+    try {
+      // On Windows EPERM also names a live process this run may not open,
+      // such as the same user's elevated run: its claim keeps the lock.
+      await expect(acquireManagedToolsLock(root, 50)).rejects.toThrow(
+        /Timed out waiting for managed tools installation lock/u,
+      );
+    } finally {
+      process.getuid = realGetuid;
+    }
+    // The waiting run withdrew its own claim and left the holder's in place.
+    expect(await readdir(path.join(root, ".locks"))).toEqual([
+      path.basename(claim),
+    ]);
   });
 
   it("reclaims a dead claim even where getuid is missing, as on Windows", async () => {
