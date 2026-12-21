@@ -15,7 +15,8 @@ import (
 const maxScriptBytes = 64 << 10
 
 var scriptInterpreters = map[string]bool{
-	"python": true, "python3": true, "node": true, "bash": true, "sh": true, "zsh": true,
+	// interpreterName reads python3, python3.12 and py as python.
+	"python": true, "node": true, "bash": true, "sh": true, "zsh": true,
 	"ruby": true, "perl": true, "deno": true, "bun": true, "tsx": true, "ts-node": true,
 }
 
@@ -26,7 +27,7 @@ var scriptInterpreters = map[string]bool{
 // the workspace is reported missing.
 func ScriptEvidence(command, workspace string) *Evidence {
 	fields := strings.Fields(command)
-	if len(fields) < 2 || !scriptInterpreters[filepath.Base(fields[0])] {
+	if len(fields) < 2 || !scriptInterpreters[interpreterName(fields[0])] {
 		return nil
 	}
 	script := ""
