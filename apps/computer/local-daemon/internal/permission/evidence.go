@@ -30,9 +30,17 @@ func ScriptEvidence(command, workspace string) *Evidence {
 		return nil
 	}
 	script := ""
+	interpreter := filepath.Base(fields[0])
+	// deno and bun take a subcommand first; only run is followed by a script.
+	subcommands, ran := interpreter == "deno" || interpreter == "bun", false
 	for _, field := range fields[1:] {
+		if subcommands && !ran && field == "run" {
+			ran = true
+			continue
+		}
 		if strings.HasPrefix(field, "-") {
-			if field == "-c" || field == "-e" || field == "--eval" {
+			// Inline code and a Python module (-m pytest, -mpytest) name no script file.
+			if field == "-c" || field == "-e" || field == "--eval" || (strings.HasPrefix(field, "-m") && strings.HasPrefix(interpreter, "python")) {
 				return nil
 			}
 			continue
@@ -41,6 +49,12 @@ func ScriptEvidence(command, workspace string) *Evidence {
 		break
 	}
 	if script == "" || workspace == "" {
+		return nil
+	}
+	if slashed := filepath.ToSlash(script); subcommands && filepath.Ext(script) == "" &&
+		!filepath.IsAbs(script) && !strings.HasPrefix(slashed, "/") && !strings.HasPrefix(slashed, "./") && !strings.HasPrefix(slashed, "../") {
+		// A subcommand such as install, or a package script such as build. A
+		// word written as a path is a file even without an extension.
 		return nil
 	}
 	path := script
