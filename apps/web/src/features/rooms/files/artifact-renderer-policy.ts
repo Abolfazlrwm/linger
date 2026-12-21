@@ -76,12 +76,18 @@ const mediaTypesByExtension: Record<string, string[]> = {
   mp4: ["video/mp4"],
   webm: ["audio/webm", "video/webm"],
 };
-const yamlMediaTypes = new Set([
-  "application/x-yaml",
-  "application/yaml",
-  "text/x-yaml",
-  "text/yaml",
-]);
+// Media types outside text/* that registries and servers give a source file.
+// Each is trusted only for its own extension.
+const sourceMediaByExtension: Record<string, string[]> = {
+  js: ["application/javascript", "application/x-javascript"],
+  sh: ["application/x-sh", "application/x-shellscript"],
+  sql: ["application/sql"],
+  toml: ["application/toml"],
+  ts: ["application/typescript"],
+  tsx: ["application/typescript"],
+  yaml: ["application/yaml", "application/x-yaml"],
+  yml: ["application/yaml", "application/x-yaml"],
+};
 const genericBinaryMediaTypes = new Set(["", "application/octet-stream"]);
 
 export function resolveArtifactPreviewMediaType(
@@ -204,8 +210,7 @@ export function selectArtifactRenderer(input: {
     (mediaType.startsWith("text/") ||
       mediaType === "application/json" ||
       mediaType === "application/xml" ||
-      ((extension === "yaml" || extension === "yml") &&
-        yamlMediaTypes.has(mediaType)))
+      sourceMediaByExtension[extension]?.includes(mediaType))
   ) {
     return input.sizeBytes <= artifactPreviewMaxFileBytes
       ? { kind: "text" }

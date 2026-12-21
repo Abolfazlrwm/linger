@@ -91,6 +91,38 @@ describe("Artifact renderer policy", () => {
     },
   );
 
+  it.each([
+    ["build.js", "application/javascript"],
+    ["legacy.js", "application/x-javascript"],
+    ["deploy.sh", "application/x-sh"],
+    ["install.sh", "application/x-shellscript"],
+    ["schema.sql", "application/sql"],
+    ["settings.toml", "application/toml"],
+    ["client.ts", "application/typescript"],
+    ["panel.tsx", "application/typescript"],
+    ["workspace.yaml", "text/yaml"],
+    ["workspace.yml", "text/x-yaml"],
+  ])("previews %s stored as %s as text", (filename, mediaType) => {
+    expect(
+      selectArtifactRenderer({ filename, mediaType, sizeBytes: 1024 }).kind,
+    ).toBe("text");
+  });
+
+  it.each([
+    ["notes.txt", "application/sql"],
+    ["schema.sql", "application/javascript"],
+    ["build.js", "application/x-sh"],
+    ["notes.txt", "application/yaml"],
+    ["client.ts", "video/mp2t"],
+  ])(
+    "keeps %s stored as %s a download: the type belongs to another format",
+    (filename, mediaType) => {
+      expect(
+        selectArtifactRenderer({ filename, mediaType, sizeBytes: 1024 }).kind,
+      ).toBe("download");
+    },
+  );
+
   it("fails closed when active text exceeds its preview limit", () => {
     expect(
       selectArtifactRenderer({
