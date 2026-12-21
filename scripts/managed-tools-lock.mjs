@@ -79,16 +79,14 @@ async function readClaims(directory, identity) {
       // there: leave it contended and fall through to the bakery timeout to
       // preserve mutual exclusion. A foreign-owned claim directory, should
       // one exist, is left in place and just keeps the lock contended.
-      const claimStat = await stat(claim).catch(() => undefined);
-      if (
-        claimStat !== undefined &&
-        // Windows has no process.getuid at all; the typeof guard keeps it on
-        // the contended path above instead of crashing on the uid check.
-        typeof process.getuid === "function" &&
-        claimStat.uid === process.getuid()
-      ) {
-        await rm(claim, { recursive: true, force: true });
-        continue;
+      // Windows has no process.getuid at all; the typeof guard keeps it on
+      // the contended path above, without a stat on every poll.
+      if (typeof process.getuid === "function") {
+        const claimStat = await stat(claim).catch(() => undefined);
+        if (claimStat !== undefined && claimStat.uid === process.getuid()) {
+          await rm(claim, { recursive: true, force: true });
+          continue;
+        }
       }
     }
     let ticket;
