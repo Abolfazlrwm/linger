@@ -69,7 +69,11 @@ func ScriptEvidence(command, workspace string) *Evidence {
 	sum := sha256.Sum256(body)
 	evidence := &Evidence{Script: &Script{Path: script, SHA256: hex.EncodeToString(sum[:])}}
 	if len(body) > maxScriptBytes {
-		body = trimPartialRune(body[:maxScriptBytes])
+		cut, ok := cutBetweenRunes(body, maxScriptBytes)
+		if !ok {
+			return &Evidence{Missing: []string{script + " could not be read as text"}}
+		}
+		body = body[:cut]
 		evidence.Missing = []string{script + " is longer than the evidence limit; the rest was not shown"}
 	}
 	if !utf8.Valid(body) {
@@ -79,17 +83,19 @@ func ScriptEvidence(command, workspace string) *Evidence {
 	return evidence
 }
 
-// trimPartialRune drops the character a byte limit cut short. Without it a
-// long script in UTF-8 would fail the text check, or end in a broken
-// character, only because of where the limit fell.
-func trimPartialRune(text []byte) []byte {
-	for start := len(text) - 1; start >= 0 && start >= len(text)-utf8.UTFMax; start-- {
-		if utf8.RuneStart(text[start]) {
-			if !utf8.FullRune(text[start:]) {
-				return text[:start]
-			}
-			break
-		}
+// cutBetweenRunes returns where text, which is longer than limit, can end
+// within limit bytes without splitting a character. The byte past the limit
+// tells a character the limit splits from bytes that only look like its
+// start: ok is false for those, so text that is not UTF-8 is never trimmed
+// into something that passes as text.
+func cutBetweenRunes(text []byte, limit int) (cut int, ok bool) {
+	cut = limit
+	for cut > 0 && limit-cut < utf8.UTFMax-1 && !utf8.RuneStart(text[cut]) {
+		cut--
 	}
-	return text
+	if cut == limit {
+		return limit, true
+	}
+	split := text[cut : limit+1]
+	return cut, !utf8.FullRune(split) || utf8.Valid(split)
 }

@@ -77,6 +77,12 @@ func TestScriptEvidenceCutsLongScriptsBetweenCharacters(t *testing.T) {
 			missing: []string{tooLong},
 		},
 		{
+			name:    "limit inside a four-byte character",
+			script:  strings.Repeat("#", maxScriptBytes-1) + "😀 done",
+			body:    strings.Repeat("#", maxScriptBytes-1),
+			missing: []string{tooLong},
+		},
+		{
 			name:   "script that ends at the limit",
 			script: strings.Repeat("#", maxScriptBytes-3) + "€",
 			body:   strings.Repeat("#", maxScriptBytes-3) + "€",
@@ -103,9 +109,14 @@ func TestScriptEvidenceCutsLongScriptsBetweenCharacters(t *testing.T) {
 func TestScriptEvidenceRejectsBinaryAtTheLimit(t *testing.T) {
 	workspace := t.TempDir()
 	for name, content := range map[string]string{
-		"stray byte before the limit": strings.Repeat("#", maxScriptBytes-1) + "\xff" + strings.Repeat("#", 8),
-		"continuation bytes only":     strings.Repeat("#", maxScriptBytes-2) + "\x82\xac" + strings.Repeat("#", 8),
-		"binary start":                "\xff\xfe" + strings.Repeat("#", maxScriptBytes),
+		"stray byte before the limit":       strings.Repeat("#", maxScriptBytes-1) + "\xff" + strings.Repeat("#", 8),
+		"lead byte without its character":   strings.Repeat("#", maxScriptBytes-1) + "\xe9" + strings.Repeat("#", 8),
+		"character cut short in the file":   strings.Repeat("#", maxScriptBytes-2) + "\xe2\x82" + strings.Repeat("#", 8),
+		"overlong form across the limit":    strings.Repeat("#", maxScriptBytes-1) + "\xe0\x80\x80" + strings.Repeat("#", 8),
+		"surrogate half across the limit":   strings.Repeat("#", maxScriptBytes-1) + "\xed\xa0\x80" + strings.Repeat("#", 8),
+		"continuation bytes only":           strings.Repeat("#", maxScriptBytes-2) + "\x82\xac" + strings.Repeat("#", 8),
+		"continuation bytes over the limit": strings.Repeat("#", maxScriptBytes-3) + "\x82\x82\x82\x82" + strings.Repeat("#", 8),
+		"binary start":                      "\xff\xfe" + strings.Repeat("#", maxScriptBytes),
 	} {
 		if err := os.WriteFile(filepath.Join(workspace, "blob.py"), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
