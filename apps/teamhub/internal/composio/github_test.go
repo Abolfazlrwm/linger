@@ -150,3 +150,28 @@ func TestGitHubProfileFieldOrderIsStable(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubRepositoryDocumentKeepsItsHomepage(t *testing.T) {
+	identity := GitHubIdentity{UserID: "42", Login: "alice"}
+	repository := GitHubRepository{
+		RepositoryID: "101", OwnerID: "42", OwnerLogin: "alice", Name: "project", FullName: "alice/project",
+		HTMLURL: "https://github.com/alice/project", Description: "Public project", Topics: []string{"agents"},
+	}
+	render := func(homepage string) string {
+		t.Helper()
+		repository.Homepage = homepage
+		documents, err := RenderGitHubDocumentsWithLimits(identity, []GitHubRepositorySnapshot{{Repository: repository}}, DefaultAppImportLimits())
+		if err != nil || len(documents) != 2 {
+			t.Fatalf("documents=%+v err=%v", documents, err)
+		}
+		return string(documents[1].Markdown)
+	}
+	if got, want := render(" https://project.example/docs "), "- Description: Public project\n- Homepage: https://project.example/docs\n- Topics: agents\n"; !strings.Contains(got, want) {
+		t.Fatalf("repository document = %q, want it to contain %q", got, want)
+	}
+	for _, homepage := range []string{"", "  "} {
+		if got := render(homepage); strings.Contains(got, "Homepage") {
+			t.Fatalf("repository document for homepage %q = %q, want no Homepage line", homepage, got)
+		}
+	}
+}

@@ -186,6 +186,9 @@ func RenderGitHubDocumentsWithLimits(identity GitHubIdentity, snapshots []GitHub
 		if repository.Description != "" {
 			_, _ = fmt.Fprintf(output, "- Description: %s\n", safeAppText(repository.Description))
 		}
+		if homepage := safeAppText(repository.Homepage); homepage != "" {
+			_, _ = fmt.Fprintf(output, "- Homepage: %s\n", homepage)
+		}
 		if len(repository.Topics) > 0 {
 			_, _ = fmt.Fprintf(output, "- Topics: %s\n", safeAppText(strings.Join(repository.Topics, ", ")))
 		}
