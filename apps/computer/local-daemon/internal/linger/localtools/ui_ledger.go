@@ -9,12 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 const (
 	maxLedgerMemoKeys       = 16
 	maxLedgerMemoValueBytes = 160
 	maxLedgerTotalBytes     = 600
+	maxLedgerPathBytes      = 120
 )
 
 var ledgerMemoKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,48}$`)
@@ -100,19 +102,43 @@ func SanitizeLedgerPageURL(raw string) string {
 		if path == "" {
 			path = "/"
 		}
-		if len(path) > 120 {
-			path = path[:120]
-		}
-		return scheme + "://" + parsed.Host + path
+		// String escapes the host again: parsed.Host is decoded, and an IPv6
+		// zone such as [fe80::1%en0] would not parse if written as it is.
+		origin := url.URL{Scheme: scheme, Host: parsed.Host}
+		return origin.String() + clipEscapedPath(path, maxLedgerPathBytes)
 	case "file":
-		path := parsed.EscapedPath()
-		if len(path) > 120 {
-			path = path[:120]
-		}
-		return "file://" + path
+		return "file://" + clipEscapedPath(parsed.EscapedPath(), maxLedgerPathBytes)
 	default:
 		return ""
 	}
+}
+
+// clipEscapedPath cuts an escaped URL path to limit bytes. It ends the path
+// before a %XX escape the cut would split, and before escapes that hold only
+// the first bytes of a character, so the result still parses and decodes.
+func clipEscapedPath(path string, limit int) string {
+	if len(path) <= limit {
+		return path
+	}
+	path = path[:limit]
+	if escape := strings.LastIndexByte(path, '%'); escape > len(path)-3 {
+		path = path[:escape]
+	}
+	var character []byte
+	for end := len(path); end >= 3 && path[end-3] == '%' && len(character) < utf8.UTFMax; end -= 3 {
+		value, err := strconv.ParseUint(path[end-2:end], 16, 8)
+		if err != nil {
+			break
+		}
+		character = append([]byte{byte(value)}, character...)
+		if utf8.RuneStart(byte(value)) {
+			if !utf8.FullRune(character) {
+				path = path[:end-3]
+			}
+			break
+		}
+	}
+	return path
 }
 
 func (l *uiStateLedger) RecordPageURL(raw string) {
