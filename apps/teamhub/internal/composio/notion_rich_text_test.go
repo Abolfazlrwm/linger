@@ -7,12 +7,18 @@ import (
 	"testing"
 )
 
-func TestNotionPagePreservesRichTextRuns(t *testing.T) {
-	blocks := json.RawMessage(`{"results":[
-		{"type":"paragraph","paragraph":{"rich_text":[{"plain_text":"\u67e5"},{"plain_text":"\u770b","annotations":{"bold":true}},{"plain_text":"  v1"},{"plain_text":".2!"}]}},
-		{"type":"code","code":{"rich_text":[{"plain_text":"if ready:"},{"plain_text":"\n    "},{"plain_text":"run()\n"}]}}
-	]}`)
+func importNotionPage(t *testing.T, blocks json.RawMessage) NotionSnapshot {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request proxyRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		if request.Endpoint != "/v1/blocks/page/children" {
+			t.Errorf("unexpected endpoint %s", request.Endpoint)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(proxyResponse{Status: http.StatusOK, Data: blocks})
 	}))
 	defer server.Close()
@@ -24,6 +30,15 @@ func TestNotionPagePreservesRichTextRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return page
+}
+
+func TestNotionPagePreservesRichTextRuns(t *testing.T) {
+	blocks := json.RawMessage(`{"results":[
+		{"type":"paragraph","paragraph":{"rich_text":[{"plain_text":"\u67e5"},{"plain_text":"\u770b","annotations":{"bold":true}},{"plain_text":"  v1"},{"plain_text":".2!"}]}},
+		{"type":"code","code":{"rich_text":[{"plain_text":"if ready:"},{"plain_text":"\n    "},{"plain_text":"run()\n"}]}}
+	]}`)
+	page := importNotionPage(t, blocks)
 	want := "\u67e5\u770b  v1.2!\n```\nif ready:\n    run()\n```\n"
 	if page.Markdown != want {
 		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
