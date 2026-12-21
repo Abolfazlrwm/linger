@@ -22,6 +22,41 @@ func TestScriptEvidenceAttachesTheScriptACommandRuns(t *testing.T) {
 	}
 }
 
+func TestScriptEvidenceReadsQuotedPathsWithSpaces(t *testing.T) {
+	workspace := filepath.Join(t.TempDir(), "My Project")
+	script := filepath.Join(workspace, "quarterly reports", "send mail.py")
+	if err := os.MkdirAll(filepath.Dir(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(script, []byte("import smtplib\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const relative = "quarterly reports/send mail.py"
+	for _, test := range []struct{ command, path string }{
+		{`python3 "quarterly reports/send mail.py" --to boss`, relative},
+		{`python3 -u 'quarterly reports/send mail.py'`, relative},
+		{`python3 quarterly" reports/send "mail.py`, relative},
+		{`python3 "-u" "quarterly reports/send mail.py"`, relative},
+		{`python3 "` + script + `"`, script},
+		{`python3 'quarterly reports/send mail.py' --subject it's late`, relative},
+	} {
+		evidence := ScriptEvidence(test.command, workspace)
+		if evidence == nil || evidence.Script == nil || evidence.Script.Path != test.path ||
+			evidence.Script.Body != "import smtplib\n" || len(evidence.Missing) != 0 {
+			t.Errorf("%s: evidence = %+v", test.command, evidence)
+		}
+	}
+	for _, command := range []string{`python3 "-c" 'import os'`, `node "--eval" "process.exit()"`} {
+		if evidence := ScriptEvidence(command, workspace); evidence != nil {
+			t.Errorf("%s attached %+v", command, evidence)
+		}
+	}
+	missing := ScriptEvidence(`python3 "quarterly reports/gone.py"`, workspace)
+	if missing == nil || missing.Script != nil || len(missing.Missing) != 1 || missing.Missing[0] != "quarterly reports/gone.py could not be read" {
+		t.Errorf("missing script: %+v", missing)
+	}
+}
+
 func TestScriptEvidenceReportsWhatItCouldNotRead(t *testing.T) {
 	workspace := t.TempDir()
 	outside := t.TempDir()

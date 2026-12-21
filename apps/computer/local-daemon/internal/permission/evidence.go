@@ -19,13 +19,49 @@ var scriptInterpreters = map[string]bool{
 	"ruby": true, "perl": true, "deno": true, "bun": true, "tsx": true, "ts-node": true,
 }
 
+// commandWords splits a command at blanks outside quotes and drops the
+// quotes, so a quoted path with spaces stays one word. It expands nothing and
+// reads no escapes, which keeps a Windows path as written. A quote that never
+// closes runs to the end, so the words before it are still found.
+func commandWords(command string) []string {
+	var words []string
+	var word strings.Builder
+	inWord := false
+	quote := byte(0)
+	for i := 0; i < len(command); i++ {
+		switch c := command[i]; {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			} else {
+				word.WriteByte(c)
+			}
+		case c == '\'' || c == '"':
+			quote, inWord = c, true
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			if inWord {
+				words = append(words, word.String())
+				word.Reset()
+				inWord = false
+			}
+		default:
+			word.WriteByte(c)
+			inWord = true
+		}
+	}
+	if inWord {
+		words = append(words, word.String())
+	}
+	return words
+}
+
 // ScriptEvidence attaches the script a shell command runs, so the judge sees
 // what `python send.py` actually does. It recognizes only the plain
-// "<interpreter> [flags] <file>" shape; anything else attaches nothing and the
-// judge works from the command alone. A named script that cannot be read from
-// the workspace is reported missing.
+// "<interpreter> [flags] <file>" shape, with or without quotes around a word;
+// anything else attaches nothing and the judge works from the command alone.
+// A named script that cannot be read from the workspace is reported missing.
 func ScriptEvidence(command, workspace string) *Evidence {
-	fields := strings.Fields(command)
+	fields := commandWords(command)
 	if len(fields) < 2 || !scriptInterpreters[filepath.Base(fields[0])] {
 		return nil
 	}
@@ -37,7 +73,7 @@ func ScriptEvidence(command, workspace string) *Evidence {
 			}
 			continue
 		}
-		script = strings.Trim(field, `"'`)
+		script = field
 		break
 	}
 	if script == "" || workspace == "" {
