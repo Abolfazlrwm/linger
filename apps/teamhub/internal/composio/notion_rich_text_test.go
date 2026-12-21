@@ -134,3 +134,16 @@ func TestNotionPageKeepsMediaCaptionsWithoutFileURLs(t *testing.T) {
 		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
 	}
 }
+
+func TestNotionLinkCaptionsStayInPageOrder(t *testing.T) {
+	page := importNotionPage(t, json.RawMessage(`{"results":[
+		{"type":"bookmark","bookmark":{"url":"https://example.org/start","caption":[{"plain_text":"Reading list"}]}},
+		{"type":"embed","embed":{"url":"https://example.org/silent"}},
+		{"type":"paragraph","paragraph":{"rich_text":[{"plain_text":"Examples"}]}},
+		{"type":"embed","embed":{"url":"https://example.org/plot","caption":[{"plain_text":"Sample "},{"plain_text":"data"}]}},
+		{"type":"bookmark","bookmark":{"url":"https://example.org/end","caption":[]}}
+	]}`))
+	if want := "Reading list\nExamples\nSample data\n"; page.Markdown != want {
+		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
+	}
+}

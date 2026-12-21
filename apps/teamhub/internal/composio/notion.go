@@ -257,6 +257,8 @@ type notionBlock struct {
 	Audio       notionCaption   `json:"audio"`
 	File        notionCaption   `json:"file"`
 	PDF         notionCaption   `json:"pdf"`
+	Bookmark    notionCaption   `json:"bookmark"`
+	Embed       notionCaption   `json:"embed"`
 	Raw         json.RawMessage `json:"-"`
 }
 
@@ -326,6 +328,10 @@ func notionBlockLine(block notionBlock) string {
 		return block.File.captionText()
 	case "pdf":
 		return block.PDF.captionText()
+	case "bookmark":
+		return block.Bookmark.captionText()
+	case "embed":
+		return block.Embed.captionText()
 	case "divider":
 		return "---"
 	case "paragraph":
