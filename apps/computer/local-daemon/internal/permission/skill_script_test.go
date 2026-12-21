@@ -41,3 +41,30 @@ func TestSkillScriptReadsOnlyScriptsInsideASkill(t *testing.T) {
 		t.Fatal("evidence for another tool")
 	}
 }
+
+func TestSkillScriptNamesTheSizeOfALongNonASCIIScript(t *testing.T) {
+	skill := filepath.Join(t.TempDir(), "xhs")
+	if err := os.MkdirAll(filepath.Join(skill, "scripts"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("---\nname: xhs\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(skill, "scripts", "read.js")
+	for name, test := range map[string]struct{ body, problem string }{
+		"character across the limit": {"//" + strings.Repeat("#", maxScriptBytes-3) + "€€", "script_file is longer than 64 KiB"},
+		"character before the limit": {"//" + strings.Repeat("#", maxScriptBytes-5) + "€", ""},
+		"binary within the limit":    {"//\xff" + strings.Repeat("#", 8), "script_file could not be read as text"},
+	} {
+		if err := os.WriteFile(script, []byte(test.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		body, err := SkillScript(script)
+		switch {
+		case test.problem == "" && (err != nil || body != test.body):
+			t.Errorf("%s: read %d bytes, err %v, want the whole script", name, len(body), err)
+		case test.problem != "" && (err == nil || err.Error() != test.problem):
+			t.Errorf("%s: err = %v, want %q", name, err, test.problem)
+		}
+	}
+}

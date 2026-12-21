@@ -36,11 +36,16 @@ func SkillScript(path string) (string, error) {
 		return "", errors.New("script_file is not a regular file")
 	}
 	body, err := io.ReadAll(io.LimitReader(file, maxScriptBytes+1))
-	if err != nil || !utf8.Valid(body) {
+	if err != nil {
 		return "", errors.New("script_file could not be read as text")
 	}
+	// The size comes first: the read stops one byte past the limit, which can
+	// be the middle of a character in a script that is valid text.
 	if len(body) > maxScriptBytes {
 		return "", errors.New("script_file is longer than 64 KiB")
+	}
+	if !utf8.Valid(body) {
+		return "", errors.New("script_file could not be read as text")
 	}
 	if strings.TrimSpace(string(body)) == "" {
 		return "", errors.New("script_file is empty")
