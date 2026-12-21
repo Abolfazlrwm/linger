@@ -3,6 +3,7 @@ package permission
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -48,6 +49,77 @@ func TestScriptEvidenceReportsWhatItCouldNotRead(t *testing.T) {
 			t.Errorf("%s attached %+v", command, evidence)
 		}
 	}
+}
+
+func TestScriptEvidenceCutsLongScriptsBetweenCharacters(t *testing.T) {
+	workspace := t.TempDir()
+	const tooLong = "long.py is longer than the evidence limit; the rest was not shown"
+	for _, test := range []struct {
+		name, script, body string
+		missing            []string
+	}{
+		{
+			name:    "limit inside the first byte of a character",
+			script:  strings.Repeat("#", maxScriptBytes-1) + "€€",
+			body:    strings.Repeat("#", maxScriptBytes-1),
+			missing: []string{tooLong},
+		},
+		{
+			name:    "limit before the last byte of a character",
+			script:  strings.Repeat("#", maxScriptBytes-2) + "€€",
+			body:    strings.Repeat("#", maxScriptBytes-2),
+			missing: []string{tooLong},
+		},
+		{
+			name:    "limit between two characters",
+			script:  strings.Repeat("#", maxScriptBytes-3) + "€€",
+			body:    strings.Repeat("#", maxScriptBytes-3) + "€",
+			missing: []string{tooLong},
+		},
+		{
+			name:   "script that ends at the limit",
+			script: strings.Repeat("#", maxScriptBytes-3) + "€",
+			body:   strings.Repeat("#", maxScriptBytes-3) + "€",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := os.WriteFile(filepath.Join(workspace, "long.py"), []byte(test.script), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			evidence := ScriptEvidence("python3 long.py", workspace)
+			if evidence == nil || evidence.Script == nil {
+				t.Fatalf("evidence = %+v, want the script", evidence)
+			}
+			if evidence.Script.Body != test.body {
+				t.Errorf("body ends %q (%d bytes), want %q (%d bytes)", tail(evidence.Script.Body), len(evidence.Script.Body), tail(test.body), len(test.body))
+			}
+			if !slices.Equal(evidence.Missing, test.missing) {
+				t.Errorf("missing = %q, want %q", evidence.Missing, test.missing)
+			}
+		})
+	}
+}
+
+func TestScriptEvidenceRejectsBinaryAtTheLimit(t *testing.T) {
+	workspace := t.TempDir()
+	for name, content := range map[string]string{
+		"stray byte before the limit": strings.Repeat("#", maxScriptBytes-1) + "\xff" + strings.Repeat("#", 8),
+		"continuation bytes only":     strings.Repeat("#", maxScriptBytes-2) + "\x82\xac" + strings.Repeat("#", 8),
+		"binary start":                "\xff\xfe" + strings.Repeat("#", maxScriptBytes),
+	} {
+		if err := os.WriteFile(filepath.Join(workspace, "blob.py"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		evidence := ScriptEvidence("python3 blob.py", workspace)
+		if evidence == nil || evidence.Script != nil || !slices.Equal(evidence.Missing, []string{"blob.py could not be read as text"}) {
+			t.Errorf("%s: evidence = %+v, want it reported as unreadable text", name, evidence)
+		}
+	}
+}
+
+// tail keeps a failure message readable for a 64 KiB script.
+func tail(text string) string {
+	return text[max(0, len(text)-8):]
 }
 
 func TestTrimKeepsTheNewestHistoryInOrder(t *testing.T) {

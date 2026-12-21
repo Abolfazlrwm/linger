@@ -63,15 +63,33 @@ func ScriptEvidence(command, workspace string) *Evidence {
 	}
 	defer file.Close()
 	body, err := io.ReadAll(io.LimitReader(file, maxScriptBytes+1))
-	if err != nil || !utf8.Valid(body) {
+	if err != nil {
 		return &Evidence{Missing: []string{script + " could not be read as text"}}
 	}
 	sum := sha256.Sum256(body)
 	evidence := &Evidence{Script: &Script{Path: script, SHA256: hex.EncodeToString(sum[:])}}
 	if len(body) > maxScriptBytes {
-		body = body[:maxScriptBytes]
+		body = trimPartialRune(body[:maxScriptBytes])
 		evidence.Missing = []string{script + " is longer than the evidence limit; the rest was not shown"}
+	}
+	if !utf8.Valid(body) {
+		return &Evidence{Missing: []string{script + " could not be read as text"}}
 	}
 	evidence.Script.Body = string(body)
 	return evidence
+}
+
+// trimPartialRune drops the character a byte limit cut short. Without it a
+// long script in UTF-8 would fail the text check, or end in a broken
+// character, only because of where the limit fell.
+func trimPartialRune(text []byte) []byte {
+	for start := len(text) - 1; start >= 0 && start >= len(text)-utf8.UTFMax; start-- {
+		if utf8.RuneStart(text[start]) {
+			if !utf8.FullRune(text[start:]) {
+				return text[:start]
+			}
+			break
+		}
+	}
+	return text
 }
