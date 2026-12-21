@@ -28,7 +28,14 @@ export interface ArtifactRendererDecision {
 }
 
 const dataMediaByExtension: Record<string, string[]> = {
-  csv: ["application/csv", "text/csv", "text/plain"],
+  // Windows registers .csv as the Excel type once Excel is installed, so
+  // clients that read the registry store a plain CSV under it.
+  csv: [
+    "application/csv",
+    "application/vnd.ms-excel",
+    "text/csv",
+    "text/plain",
+  ],
   tsv: ["text/plain", "text/tab-separated-values"],
 };
 const sourceExtensions = new Set([

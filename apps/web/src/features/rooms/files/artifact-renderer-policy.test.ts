@@ -14,6 +14,8 @@ describe("Artifact renderer policy", () => {
     ["diagram.svg", "image/svg+xml", 1024, "svg"],
     ["report.pdf", "application/pdf", 1024, "pdf"],
     ["accounts.csv", "text/csv", 1024, "csv"],
+    ["excel-machine.csv", "application/vnd.ms-excel", 1024, "csv"],
+    ["excel-machine.tsv", "application/vnd.ms-excel", 1024, "download"],
     ["accounts.tsv", "text/tab-separated-values", 1024, "csv"],
     ["photo.png", "image/png", 1024, "image"],
     ["meeting.mp4", "video/mp4", 500 * 1024 * 1024, "media"],
