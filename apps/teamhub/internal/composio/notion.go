@@ -252,6 +252,11 @@ type notionBlock struct {
 	Quote       notionRichText  `json:"quote"`
 	Callout     notionRichText  `json:"callout"`
 	Code        notionCode      `json:"code"`
+	Image       notionCaption   `json:"image"`
+	Video       notionCaption   `json:"video"`
+	Audio       notionCaption   `json:"audio"`
+	File        notionCaption   `json:"file"`
+	PDF         notionCaption   `json:"pdf"`
 	Raw         json.RawMessage `json:"-"`
 }
 
@@ -311,6 +316,16 @@ func notionBlockLine(block notionBlock) string {
 			return code + "\n" + caption
 		}
 		return code
+	case "image":
+		return block.Image.captionText()
+	case "video":
+		return block.Video.captionText()
+	case "audio":
+		return block.Audio.captionText()
+	case "file":
+		return block.File.captionText()
+	case "pdf":
+		return block.PDF.captionText()
 	case "divider":
 		return "---"
 	case "paragraph":

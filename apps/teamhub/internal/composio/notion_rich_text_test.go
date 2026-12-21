@@ -113,3 +113,24 @@ func TestNotionCodeCaptionFollowsClosingFence(t *testing.T) {
 		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
 	}
 }
+
+func TestNotionPageKeepsMediaCaptionsWithoutFileURLs(t *testing.T) {
+	page := importNotionPage(t, json.RawMessage(`{"results":[
+		{"type":"image","image":{
+			"type":"external","external":{"url":"https://example.org/plot"},
+			"caption":[{"plain_text":"Figure "},{"plain_text":" 2","href":"https://example.org/linked"},{"plain_text":".1"}]
+		}},
+		{"type":"video","video":{"caption":[{"plain_text":"Demo\nby month"}]}},
+		{"type":"audio","audio":{"caption":[{"plain_text":"Interview"}]}},
+		{"type":"file","file":{
+			"type":"file","name":"results.csv","file":{"url":"https://example.org/temporary","expiry_time":"2026-01-01T00:00:00Z"},
+			"caption":[{"plain_text":"Source data"}]
+		}},
+		{"type":"pdf","pdf":{"caption":[{"plain_text":"Report"}]}},
+		{"type":"image","image":{"type":"external","external":{"url":"https://example.org/silent"},"caption":[]}}
+	]}`))
+	want := "Figure  2.1\nDemo\nby month\nInterview\nSource data\nReport\n"
+	if page.Markdown != want {
+		t.Fatalf("page Markdown = %q, want %q", page.Markdown, want)
+	}
+}
