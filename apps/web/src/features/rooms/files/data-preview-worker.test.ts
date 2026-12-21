@@ -81,3 +81,34 @@ it.each(["é", "\u4e2d", "😀"])(
     expect(response.truncated).toBe(false);
   },
 );
+
+it("splits a semicolon-separated export into columns and keeps decimal commas", async () => {
+  const response = await preview("name;amount\nAda;1,5\nGrace;2,25\n");
+  expect(response.kind).toBe("parsed");
+  if (response.kind !== "parsed") throw new Error(response.message);
+  expect(response.rows).toEqual([
+    ["name", "amount"],
+    ["Ada", "1,5"],
+    ["Grace", "2,25"],
+  ]);
+});
+
+it("reads the delimiter Excel names in a sep= line and hides that line", async () => {
+  const response = await preview('sep=;\r\nname;note\r\nAda;"a; b"\r\n');
+  expect(response.kind).toBe("parsed");
+  if (response.kind !== "parsed") throw new Error(response.message);
+  expect(response.rows).toEqual([
+    ["name", "note"],
+    ["Ada", "a; b"],
+  ]);
+});
+
+it("keeps a comma-separated file with semicolons in its text comma-separated", async () => {
+  const response = await preview("name,note\nAda,first; second\n");
+  expect(response.kind).toBe("parsed");
+  if (response.kind !== "parsed") throw new Error(response.message);
+  expect(response.rows).toEqual([
+    ["name", "note"],
+    ["Ada", "first; second"],
+  ]);
+});

@@ -8,6 +8,7 @@ import {
   type DataPreviewResponse,
   type DataPreviewTruncation,
 } from "./data-preview-protocol";
+import { detectCsvDialect } from "./data-preview-delimiter";
 import {
   completeRowsInDataPreviewChunk,
   endsAtRecordBoundary,
@@ -24,6 +25,11 @@ async function parseData(request: DataPreviewRequest) {
   // Decode the bounded preview once: FileReader chunks can split a UTF-8
   // character and replace each half before Papa can join the partial record.
   const source = await previewBlob.text();
+  // A tab-separated file is what its name says; a .csv file may use semicolons.
+  const dialect =
+    request.delimiter === ","
+      ? detectCsvDialect(source)
+      : { delimiter: request.delimiter, skip: 0 };
   let cells = 0;
   let completed = false;
   let incompleteQuotedRecordRemoved = false;
@@ -41,7 +47,7 @@ async function parseData(request: DataPreviewRequest) {
     self.postMessage(response);
   };
 
-  Papa.parse<string[]>(source, {
+  Papa.parse<string[]>(source.slice(dialect.skip), {
     chunk(results: ParseResult<string[]>, parser: Parser) {
       const fatalError = firstFatalDataPreviewError(
         results.errors,
@@ -136,7 +142,7 @@ async function parseData(request: DataPreviewRequest) {
         truncation,
       });
     },
-    delimiter: request.delimiter,
+    delimiter: dialect.delimiter,
     dynamicTyping: false,
     skipEmptyLines: "greedy",
   });
