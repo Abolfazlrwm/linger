@@ -95,6 +95,9 @@ Go service owning Human HTTP/SSE, Agent callbacks, and active product state.
   every address the name resolves to before asking; the proxy resolves the
   name again, so only certificates guard https against a name that changes
   its answer in between.
+- Notion page imports keep the caption text of code, media, file, bookmark
+  and embed blocks. Code captions follow the closing Markdown fence. TeamHub
+  does not fetch the linked content or copy asset URLs into the snapshot.
 - Slack imports with thread replies enabled expand history messages with
   replies when their thread ID is absent or matches their message ID.
 - Composio requests preserve context cancellation when waiting for headers or
