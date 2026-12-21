@@ -31,6 +31,7 @@ import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 
 import { triggerArtifactDownload } from "./artifact-preview-loader";
+import { sourceExtensions } from "./artifact-renderer-policy";
 import {
   desktopArtifactFolders,
   folderBadgeTone,
@@ -76,50 +77,17 @@ const TEXT_LIKE_MEDIA_TYPES = new Set([
   "image/svg+xml",
 ]);
 
-const TEXT_LIKE_EXTENSIONS = new Set([
-  "bash",
-  "c",
-  "cc",
-  "cjs",
-  "conf",
-  "cpp",
-  "css",
+// Source files are text wherever the preview reads them as text; these add
+// the formats the preview renders another way.
+const TEXT_LIKE_EXTENSIONS: ReadonlySet<string> = new Set([
+  ...sourceExtensions,
   "csv",
-  "env",
-  "go",
-  "graphql",
-  "h",
-  "hpp",
   "htm",
   "html",
-  "ini",
-  "java",
-  "js",
-  "json",
-  "jsonl",
-  "jsx",
-  "kt",
-  "log",
   "markdown",
   "md",
-  "mdx",
-  "mjs",
-  "py",
-  "rs",
-  "scss",
-  "sh",
-  "sql",
   "svg",
-  "swift",
-  "toml",
-  "ts",
   "tsv",
-  "tsx",
-  "txt",
-  "xml",
-  "yaml",
-  "yml",
-  "zsh",
 ]);
 
 function isTextLikeItem(mediaType: string, filename: string): boolean {

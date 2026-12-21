@@ -148,6 +148,47 @@ describe("Artifact renderer policy", () => {
     });
   });
 
+  it.each([
+    "bash",
+    "cc",
+    "cjs",
+    "conf",
+    "env",
+    "graphql",
+    "h",
+    "hpp",
+    "ini",
+    "jsonl",
+    "kt",
+    "less",
+    "mdx",
+    "mjs",
+    "scss",
+    "swift",
+    "zsh",
+  ])("previews a .%s file as text", (extension) => {
+    const filename = `sample.${extension}`;
+    for (const mediaType of ["text/plain", "application/octet-stream", ""]) {
+      expect(
+        selectArtifactRenderer({ filename, mediaType, sizeBytes: 1024 }).kind,
+      ).toBe("text");
+    }
+    expect(
+      selectArtifactRenderer({
+        filename,
+        mediaType: "text/plain",
+        sizeBytes: 50 * 1024 * 1024 + 1,
+      }).kind,
+    ).toBe("download");
+    expect(
+      selectArtifactRenderer({
+        filename,
+        mediaType: "image/png",
+        sizeBytes: 1024,
+      }).kind,
+    ).toBe("download");
+  });
+
   it("maps generic binary uploads onto the filename's preview media type", () => {
     expect(
       resolveArtifactPreviewMediaType("brief.pdf", "application/octet-stream"),
