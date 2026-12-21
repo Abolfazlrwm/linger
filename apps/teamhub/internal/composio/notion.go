@@ -192,6 +192,29 @@ func RenderNotionDocumentsWithLimits(identity NotionIdentity, snapshots []Notion
 	return documents, nil
 }
 
+// indentNotionListChildren keeps the blocks under a list item or to-do part
+// of that item, as Notion shows them. Without the indent Markdown reads them
+// as siblings of their parent, and a block under a numbered item ends the
+// list. Children of any other block stay at its level.
+func indentNotionListChildren(parentType, children string) string {
+	var indent string
+	switch parentType {
+	case "bulleted_list_item", "to_do":
+		indent = "  "
+	case "numbered_list_item":
+		indent = "   "
+	default:
+		return children
+	}
+	lines := strings.SplitAfter(children, "\n")
+	for index, line := range lines {
+		if strings.TrimRight(line, "\n") != "" {
+			lines[index] = indent + line
+		}
+	}
+	return strings.Join(lines, "")
+}
+
 func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, blockID string, depth int) (string, error) {
 	if depth > 3 {
 		return "", nil
@@ -226,7 +249,7 @@ func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, bl
 				if err != nil {
 					return "", err
 				}
-				builder.WriteString(child)
+				builder.WriteString(indentNotionListChildren(block.Type, child))
 			}
 		}
 		if !wire.HasMore || strings.TrimSpace(wire.NextCursor) == "" || wire.NextCursor == cursor {
