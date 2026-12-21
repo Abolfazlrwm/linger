@@ -241,6 +241,7 @@ type notionBlock struct {
 	ID          string          `json:"id"`
 	Type        string          `json:"type"`
 	HasChildren bool            `json:"has_children"`
+	Equation    notionEquation  `json:"equation"`
 	Paragraph   notionRichText  `json:"paragraph"`
 	Heading1    notionRichText  `json:"heading_1"`
 	Heading2    notionRichText  `json:"heading_2"`
@@ -266,8 +267,18 @@ type notionTodo struct {
 	Checked bool `json:"checked"`
 }
 
+type notionEquation struct {
+	Expression string `json:"expression"`
+}
+
 func notionBlockLine(block notionBlock) string {
 	switch block.Type {
+	case "equation":
+		// Display math on its own lines, the way Markdown renderers read it.
+		if expression := strings.TrimSpace(block.Equation.Expression); expression != "" {
+			return "$$\n" + expression + "\n$$"
+		}
+		return ""
 	case "heading_1":
 		return "# " + notionRichPlain(block.Heading1)
 	case "heading_2":
