@@ -106,6 +106,8 @@ func (c *Client) GetNotionDatabase(ctx context.Context, connectedAccountID strin
 		ID         string                     `json:"id"`
 		Properties map[string]json.RawMessage `json:"properties"`
 	}
+	// more is whether Notion reported rows after the last page read.
+	var more bool
 	rows := make([]row, 0, 100)
 	cursor := ""
 	for len(rows) < 100 {
@@ -125,6 +127,7 @@ func (c *Client) GetNotionDatabase(ctx context.Context, connectedAccountID strin
 		if err := c.notionProxy(ctx, connectedAccountID, "/v1/databases/"+resource.ID+"/query", http.MethodPost, nil, body, &wire, "query Notion database"); err != nil {
 			return NotionSnapshot{}, err
 		}
+		more = wire.HasMore
 		rows = append(rows, wire.Results...)
 		if !wire.HasMore || strings.TrimSpace(wire.NextCursor) == "" || wire.NextCursor == cursor {
 			break
@@ -140,6 +143,10 @@ func (c *Client) GetNotionDatabase(ctx context.Context, connectedAccountID strin
 		builder.WriteString("- ")
 		builder.WriteString(strings.Join(values, " · "))
 		builder.WriteString("\n")
+	}
+	if more {
+		// A reader would otherwise take a cut list for the whole database.
+		_, _ = fmt.Fprintf(&builder, "[Import limit reached: only the first %d rows of this database were imported.]\n", len(rows))
 	}
 	title := strings.TrimSpace(resource.Title)
 	if title == "" {
@@ -194,8 +201,10 @@ func RenderNotionDocumentsWithLimits(identity NotionIdentity, snapshots []Notion
 
 func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, blockID string, depth int) (string, error) {
 	if depth > 3 {
-		return "", nil
+		return "[Import limit reached: deeper nested content was not imported.]\n", nil
 	}
+	// more is whether Notion reported blocks after the last page read.
+	var more bool
 	var builder strings.Builder
 	cursor := ""
 	for page := 0; page < 5; page++ {
@@ -211,6 +220,7 @@ func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, bl
 		if err := c.notionProxy(ctx, connectedAccountID, "/v1/blocks/"+blockID+"/children", http.MethodGet, parameters, nil, &wire, "read Notion page"); err != nil {
 			return "", err
 		}
+		more = wire.HasMore
 		for _, block := range wire.Results {
 			if block.Type == "child_page" || block.Type == "child_database" {
 				continue
@@ -233,6 +243,9 @@ func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, bl
 			break
 		}
 		cursor = wire.NextCursor
+	}
+	if more {
+		builder.WriteString("[Import limit reached: the rest of this section was not imported.]\n")
 	}
 	return builder.String(), nil
 }
