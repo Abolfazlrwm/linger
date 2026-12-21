@@ -14,7 +14,10 @@ const OKF_STATUS_VALUES = new Set(["draft", "stable", "deprecated"]);
 const RESERVED_DOCUMENTS = new Set(["index.md", "log.md"]);
 const ISO_DATETIME_WITH_OFFSET =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
-const FRONTMATTER_BLOCK = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
+// The block may be empty: `---` directly followed by the closing `---`. The
+// lazy `??` tries that first, so a `---` rule in the body is never taken for
+// the closing delimiter.
+const FRONTMATTER_BLOCK = /^---\r?\n(?:([\s\S]*?)\r?\n)??---(?:\r?\n|$)/u;
 const BYTE_ORDER_MARK = "\uFEFF";
 
 export interface OkfIssue {
@@ -109,7 +112,7 @@ export function setOkfRootIndexVersion(content: string): string {
     return `---\nokf_version: "${OKF_VERSION}"\n---\n\n${text.replace(/^\s+/u, "")}`;
   }
   const block = match[1] ?? "";
-  const lines = block.split(/\r?\n/u);
+  const lines = block === "" ? [] : block.split(/\r?\n/u);
   const versionLine = `okf_version: "${OKF_VERSION}"`;
   const index = lines.findIndex((line) => /^okf_version\s*:/u.test(line));
   if (index === -1) lines.push(versionLine);
