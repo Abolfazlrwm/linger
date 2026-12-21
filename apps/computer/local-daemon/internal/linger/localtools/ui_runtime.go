@@ -2273,10 +2273,7 @@ func (u *uiExecution) dispatch(ctx context.Context, call uiruntime.Call) (output
 			message.WriteString(c.Text)
 			message.WriteByte('\n')
 		}
-		text := message.String()
-		if len(text) > 4000 {
-			text = text[:4000]
-		}
+		text := clipUTF8(message.String(), 4000)
 		if code := exactUIErrorCode(structured.Code); code != "" {
 			structuredCode = code
 		} else if call.Namespace == "computer" {
@@ -2296,10 +2293,7 @@ func (u *uiExecution) dispatch(ctx context.Context, call uiruntime.Call) (output
 			callErr = uiruntime.WithErrorCode(callErr, structuredCode)
 		}
 		if call.Namespace == "browser" && name == "browser_click" && structuredCode == "COMPUTER_TARGET_OCCLUDED" && strings.TrimSpace(structured.Snapshot) != "" {
-			snap := strings.TrimSpace(structured.Snapshot)
-			if len(snap) > 16384 {
-				snap = snap[:16384]
-			}
+			snap := clipUTF8(strings.TrimSpace(structured.Snapshot), 16384)
 			callErr = uiruntime.WithErrorSnapshot(callErr, snap)
 		}
 		return nil, callErr

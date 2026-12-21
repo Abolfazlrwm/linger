@@ -3445,10 +3445,7 @@ func compactFailedStructured(rawStructured, rawContent json.RawMessage) json.Raw
 		}
 		if json.Unmarshal(src.Error, &errStr) == nil {
 			if errStr = strings.TrimSpace(errStr); errStr != "" {
-				if len(errStr) > 4000 {
-					errStr = errStr[:4000]
-				}
-				compact["error"] = errStr
+				compact["error"] = clipUTF8(errStr, 4000)
 			}
 		} else if json.Unmarshal(src.Error, &errObj) == nil {
 			if code := strings.TrimSpace(errObj.Code); code != "" && len(code) <= 128 {
@@ -3456,9 +3453,7 @@ func compactFailedStructured(rawStructured, rawContent json.RawMessage) json.Raw
 				if msg == "" {
 					msg = contentText
 				}
-				if len(msg) > 4000 {
-					msg = msg[:4000]
-				}
+				msg = clipUTF8(msg, 4000)
 				if msg != "" {
 					compact["error"] = map[string]string{"code": code, "message": msg}
 				} else {
@@ -3501,11 +3496,7 @@ func extractCompactContentText(rawContent json.RawMessage, limit int) string {
 			break
 		}
 	}
-	out := b.String()
-	if len(out) > limit {
-		out = out[:limit]
-	}
-	return out
+	return clipUTF8(b.String(), limit)
 }
 
 func withErrorCodeInResult(result json.RawMessage, code string) json.RawMessage {

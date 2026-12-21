@@ -1,6 +1,7 @@
 package localtools
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -49,5 +50,36 @@ func TestUIStateLedgerSanitizesURLsAndBoundsMemos(t *testing.T) {
 	l.Reset()
 	if block := l.FormatBlock(nil); block != "" {
 		t.Fatalf("Reset did not clear ledger: %q", block)
+	}
+}
+
+func TestUIStateLedgerCutsMemoValuesBetweenCharacters(t *testing.T) {
+	var l uiStateLedger
+	if err := l.SetMemo("customer", "x"+strings.Repeat("é", 100)); err != nil {
+		t.Fatal(err)
+	}
+	want := "<ui_state_ledger>\nmemo.customer=x" + strings.Repeat("é", 79) + "\n</ui_state_ledger>"
+	if block := l.FormatBlock(nil); block != want {
+		t.Fatalf("ledger block = %q, want %q", block, want)
+	}
+}
+
+func TestUIStateLedgerCutsTheBlockBetweenCharacters(t *testing.T) {
+	var l uiStateLedger
+	for index := range maxLedgerMemoKeys {
+		if err := l.SetMemo(fmt.Sprintf("note%02d", index), strings.Repeat("€", 53)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line := func(index, characters int) string {
+		return fmt.Sprintf("memo.note%02d=%s", index, strings.Repeat("€", characters))
+	}
+	want := strings.Join([]string{"<ui_state_ledger>", line(0, 53), line(1, 53), line(2, 53), line(3, 11), "</ui_state_ledger>"}, "\n")
+	block := l.FormatBlock(nil)
+	if block != want {
+		t.Fatalf("ledger block ends %q, want %q", block[max(0, len(block)-40):], want[len(want)-40:])
+	}
+	if len(block) > maxLedgerTotalBytes {
+		t.Fatalf("ledger block has %d bytes, limit %d", len(block), maxLedgerTotalBytes)
 	}
 }

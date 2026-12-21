@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -444,5 +445,11 @@ func TestEmbeddedComputerUsePromptsOnlyLinger(t *testing.T) {
 	status, err := fixture.service.ComputerPermission(t.Context(), "prompt", "computer_use", "accessibility")
 	if err != nil || len(status.Subjects) != 1 || status.Subjects[0].Subject != "linger" || !slices.Equal(fixture.linger.calls, []string{"prompt/accessibility"}) || fixture.cua.reads+fixture.cua.requests+fixture.cua.restarts != 0 {
 		t.Fatalf("unexpected embedded permission route: %+v, %v, calls %v", status, err, fixture.linger.calls)
+	}
+}
+
+func TestTruncateCodeEndsBeforeACutCharacter(t *testing.T) {
+	if got, want := truncateCode("x"+strings.Repeat("é", 40)), "x"+strings.Repeat("é", 31); got != want {
+		t.Fatalf("truncateCode = %q, want %q", got, want)
 	}
 }

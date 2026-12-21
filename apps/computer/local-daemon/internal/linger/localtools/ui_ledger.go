@@ -66,9 +66,7 @@ func (l *uiStateLedger) SetMemo(key string, rawVal any) error {
 	default:
 		return fmt.Errorf("ui.memo value must be a scalar string, number, boolean, or null")
 	}
-	if len(val) > maxLedgerMemoValueBytes {
-		val = val[:maxLedgerMemoValueBytes]
-	}
+	val = clipUTF8(val, maxLedgerMemoValueBytes)
 	if l.memos == nil {
 		l.memos = map[string]string{}
 	}
@@ -180,7 +178,7 @@ func (l *uiStateLedger) FormatBlock(lastFile *verifiedFileReceipt) string {
 	out := strings.Join(lines, "\n")
 	if len(out) > maxLedgerTotalBytes {
 		const closing = "\n</ui_state_ledger>"
-		out = out[:maxLedgerTotalBytes-len(closing)] + closing
+		out = clipUTF8(out, maxLedgerTotalBytes-len(closing)) + closing
 	}
 	return out
 }

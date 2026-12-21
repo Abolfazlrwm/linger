@@ -457,8 +457,5 @@ func permissionTimeout() error {
 // truncateCode bounds a code the Desktop app reported before it reaches the
 // owner.
 func truncateCode(code string) string {
-	if len(code) > 64 {
-		return code[:64]
-	}
-	return code
+	return clipUTF8(code, 64)
 }
