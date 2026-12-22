@@ -487,8 +487,10 @@ async function hastToMarkdown(
   )?.properties?.href;
   const baseURL =
     typeof baseHref === "string" ? resolve(baseHref, pageURL) : undefined;
-  const title = plainText(textOf(find(tree, "title")))
+  // Count characters, not UTF-16 units, so the cut never splits an emoji.
+  const title = Array.from(plainText(textOf(find(tree, "title"))))
     .slice(0, maxTitleCharacters)
+    .join("")
     .trim();
   // A lone article is the page's text; several are a feed inside main.
   const articles = findAll(tree, "article");
