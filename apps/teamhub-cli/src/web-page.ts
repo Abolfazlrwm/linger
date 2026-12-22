@@ -105,6 +105,19 @@ const droppedRoles = new Set([
 ]);
 
 const hiddenOpacityPattern = /(?:^|;)opacity:0(?:\.0+)?(?:;|$)/u;
+// Inline CSS that keeps an element and its text from being shown at all.
+const hiddenDisplayPattern =
+  /(?:^|;)(?:display:none|visibility:(?:hidden|collapse))(?:!important)?(?:;|$)/u;
+
+/** True when an element's inline style hides it from every reader of the page. */
+function hiddenByStyle(properties: Record<string, unknown>): boolean {
+  return (
+    typeof properties.style === "string" &&
+    hiddenDisplayPattern.test(
+      properties.style.toLowerCase().replace(/\s+/gu, ""),
+    )
+  );
+}
 
 /** True for an absolute http or https URL within the contract's bound. */
 export function webURL(value: string): boolean {
@@ -575,7 +588,8 @@ function linkList(node: HastNode): boolean {
 }
 
 /**
- * Drops markup that is not page text and makes link targets absolute. Inside
+ * Drops markup that is not page text, including elements hidden by attribute
+ * or inline style, and makes link targets absolute. Inside
  * code every element but scripts and styles keeps its text, since highlighters
  * wrap identifiers in buttons; a link without a usable target keeps its text.
  */
@@ -596,6 +610,7 @@ function prune(
       (properties.hidden !== undefined && properties.hidden !== false) ||
       properties.ariaHidden === true ||
       properties.ariaHidden === "true" ||
+      hiddenByStyle(properties) ||
       (dropChrome && chrome.has(tag)) ||
       (typeof properties.role === "string" &&
         droppedRoles.has(properties.role)) ||
