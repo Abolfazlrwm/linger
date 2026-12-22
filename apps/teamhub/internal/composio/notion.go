@@ -215,6 +215,14 @@ func (c *Client) notionBlockMarkdown(ctx context.Context, connectedAccountID, bl
 			if block.Type == "child_page" || block.Type == "child_database" {
 				continue
 			}
+			if block.Type == "table" {
+				table, err := c.notionTableMarkdown(ctx, connectedAccountID, block.ID)
+				if err != nil {
+					return "", err
+				}
+				builder.WriteString(table)
+				continue
+			}
 			if line := notionBlockLine(block); line != "" {
 				builder.WriteString(line)
 				if !strings.HasSuffix(line, "\n") {
