@@ -205,3 +205,13 @@ jobs:
           SETUP: ${{ matrix.setup }}
           SHELLS: ${{ matrix.shells }}
         run: docker run --rm -v "$PWD:/probe:ro" "$IMAGE" /bin/sh -c "$SETUP && exec /probe/probe $SHELLS"
+  terminal:
+    name: In a terminal
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          script -qec 'go run . -limit 20000 -random 20000 -shell "sh=sh=/bin/sh" -shell "bash=bash=/bin/bash"' /dev/null

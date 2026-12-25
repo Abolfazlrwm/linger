@@ -86,7 +86,7 @@ var grammars = map[string]grammar{
 		letters: "abceilopsuxOVr-", triple: "cosx-p",
 		prefixes: list("", "--norc", "--rcfile benign.sh", "--rcfile --", "--rcfile -", "--rcfile -o", "--rcfile -s", "-posix", "-posix errexit",
 			"--init-file -c", "-x-y"),
-		tails:    tails,
+		tails: tails,
 		words: strings.Fields("--norc --noprofile --login --posix -norc -login -posix -restricted -noprofile " +
 			"--rcfile --init-file -rcfile -init-file /dev/null errexit nounset stdin extglob noglob"),
 	},
@@ -178,6 +178,7 @@ func execute(t target, line []string, box, home string) (map[string]bool, bool) 
 	defer cancel()
 	command := exec.CommandContext(ctx, t.argv[0], append(append([]string{}, t.argv[1:]...), line...)...)
 	command.Dir = box
+	detach(command)
 	command.Env = append([]string{"HOME=" + home, "PATH=/usr/local/bin:/usr/bin:/bin", "SYSTEMROOT=" + os.Getenv("SYSTEMROOT"),
 		"TMP=" + os.TempDir(), "TEMP=" + os.TempDir(), "MSYS=noglob", "MSYS2_ARG_CONV_EXCL=*", "LC_ALL=C"}, t.env...)
 	var out bytes.Buffer
