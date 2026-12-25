@@ -5,10 +5,26 @@ on:
 permissions:
   contents: read
 env:
-  PR_HEAD: 3a1b65977cb96705916d60797f456ff5afcd2b4c
+  PR_HEAD: 6841d1e403794d58b9aeba8cc7351b0a44e33fe5
 jobs:
+  parser:
+    name: The parser is the one in the pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          set -o pipefail
+          base="https://raw.githubusercontent.com/Abolfazlrwm/linger/$PR_HEAD/apps/computer/local-daemon/internal/permission"
+          for file in evidence.go evidence_shell.go; do
+            curl -fsSL --retry 5 --retry-all-errors "$base/$file" | sed 's/^package permission$/package main/' >"$file"
+          done
+          git diff --exit-code
   compare:
     name: ${{ matrix.name }}
+    needs: parser
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -191,13 +207,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check that the parser is the one in the pull request
-        run: |
-          base="https://raw.githubusercontent.com/Abolfazlrwm/linger/$PR_HEAD/apps/computer/local-daemon/internal/permission"
-          for file in evidence.go evidence_shell.go; do
-            curl -fsSL --retry 5 "$base/$file" | sed 's/^package permission$/package main/' >"$file"
-          done
-          git diff --exit-code
       - run: CGO_ENABLED=0 go build -o probe .
       - name: Compare
         env:
@@ -207,6 +216,7 @@ jobs:
         run: docker run --rm -v "$PWD:/probe:ro" "$IMAGE" /bin/sh -c "$SETUP && exec /probe/probe $SHELLS"
   terminal:
     name: In a terminal
+    needs: parser
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

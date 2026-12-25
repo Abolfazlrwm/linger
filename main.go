@@ -84,7 +84,7 @@ var grammars = map[string]grammar{
 	},
 	"sh": {
 		letters: "abceilopsuxOVr-", triple: "cosx-p",
-		prefixes: list("", "--norc", "--rcfile benign.sh", "--rcfile --", "--rcfile -", "--rcfile -o", "--rcfile -s", "-posix", "-posix errexit",
+		prefixes: list("", "--login", "--norc", "--rcfile benign.sh", "--rcfile --", "--rcfile -", "--rcfile -o", "--rcfile -s", "-posix", "-posix errexit",
 			"--init-file -c", "-x-y"),
 		tails: tails,
 		words: strings.Fields("--norc --noprofile --login --posix -norc -login -posix -restricted -noprofile " +
